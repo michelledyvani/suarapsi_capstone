@@ -38,3 +38,5 @@ test-results/
 
 # local postgres cluster (hanya untuk verifikasi)
 pgdata/
+
+STAGE*.md
