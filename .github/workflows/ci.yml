@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  # Kunci dummy (32 byte base64) hanya untuk CI.
+  JWT_ACCESS_SECRET: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  JWT_REFRESH_SECRET: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  ENCRYPTION_KEY_VERSION: '1'
+  BLIND_INDEX_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  DEMO_PASSWORD: CiPassword#2026
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rt
+          POSTGRES_PASSWORD: rt_password
+          POSTGRES_DB: rt_digital
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U rt -d rt_digital"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://rt:rt_password@localhost:5432/rt_digital
+      DIRECT_URL: postgresql://rt:rt_password@localhost:5432/rt_digital
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: 'npm' }
+      - run: npm install
+      - name: Prisma generate & push schema
+        working-directory: backend
+        run: |
+          npx prisma generate
+          npx prisma db push
+      - name: Typecheck
+        working-directory: backend
+        run: npm run typecheck
+      - name: Unit & integration tests
+        working-directory: backend
+        run: npm test
+      - name: Build
+        working-directory: backend
+        run: npm run build
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: 'npm' }
+      - run: npm install
+      - name: Typecheck
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Component tests (RTL)
+        working-directory: frontend
+        run: npm test
+      - name: Build
+        working-directory: frontend
+        run: npm run build

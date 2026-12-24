@@ -1,0 +1,523 @@
+// =========================================================================
+//  Sistem Manajemen RT Digital - Prisma Schema
+//  1 RW, 5 RT, 60 KK/RT (total 300 KK), Blok A-F, kode warga W-001..W-300
+//  Bentuk normal ketiga (3NF). Nominal uang = integer rupiah (BigInt).
+// =========================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ----------------------------- ENUM -------------------------------------
+
+enum Role {
+  WARGA
+  PENGURUS
+  KETUA_RT
+  KETUA_RW
+}
+
+enum UserStatus {
+  PENDING // menunggu verifikasi Ketua RT
+  ACTIVE
+  ERASED // data dipseudonimisasi (hak dilupakan)
+}
+
+enum PocketType {
+  OPERASIONAL
+  SOSIAL_KEMATIAN
+  PEMBANGUNAN
+  DARURAT
+}
+
+enum DuesPos {
+  KEBERSIHAN
+  KEAMANAN
+  KAS_RT
+  SOSIAL
+}
+
+enum DuesStatus {
+  BELUM_BAYAR // tampil: "Belum Dibayar"
+  TERLAMBAT // tampil: "Terlambat"
+  MENUNGGU_VERIFIKASI // tampil: "Sedang Dicek Pengurus"
+  LUNAS // tampil: "Sudah Lunas"
+}
+
+enum PaymentMethod {
+  QRIS
+  TRANSFER
+  TUNAI
+}
+
+enum ProofStatus {
+  MENUNGGU
+  DISETUJUI
+  DITOLAK
+}
+
+enum MutationDirection {
+  MASUK
+  KELUAR
+}
+
+enum RsvpStatus {
+  HADIR
+  TIDAK_HADIR
+  MUNGKIN
+}
+
+enum AttendanceMethod {
+  QR
+  MANUAL
+}
+
+enum AnnouncementLevel {
+  NORMAL
+  PENTING
+  DARURAT
+}
+
+enum ComplaintCategory {
+  KEAMANAN
+  KEBERSIHAN
+  FASILITAS_UMUM
+  SOSIAL
+  LAINNYA
+}
+
+enum ComplaintStatus {
+  BARU
+  DIPROSES
+  SELESAI
+  DITOLAK
+}
+
+enum LetterType {
+  DOMISILI
+  PENGANTAR_KTP
+  SKTM // surat keterangan tidak mampu
+  KETERANGAN_USAHA
+  KELAHIRAN
+  KEMATIAN
+  LAINNYA
+}
+
+enum LetterStatus {
+  DIAJUKAN
+  DIPROSES
+  DISETUJUI
+  DITOLAK
+  SELESAI
+}
+
+enum CorrectionStatus {
+  DIAJUKAN
+  DISETUJUI
+  DITOLAK
+}
+
+// ----------------------------- CORE -------------------------------------
+
+model RT {
+  id        String   @id @default(cuid())
+  number    Int      @unique // 1..5
+  name      String // mis. "RT 01"
+  joinCode  String   @unique // "Kode RT" dipakai saat /register
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users        User[]
+  pockets      CashPocket[]
+  events       Event[]
+  announcement Announcement[]
+  complaints   Complaint[]
+  meetings     MeetingArchive[]
+  metrics      FactRtMetric[]
+
+  @@map("rt")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  role         Role
+  status       UserStatus @default(PENDING)
+
+  // rtId WAJIB null untuk KETUA_RW, WAJIB terisi untuk role lain.
+  // Divalidasi di service + seed (lihat src/services & prisma/seed.ts).
+  rtId String?
+  rt   RT?     @relation(fields: [rtId], references: [id])
+
+  fullName  String
+  block     String? // A-F (khusus WARGA)
+  houseCode String? @unique // W-001..W-300
+
+  // Data pribadi terenkripsi AES-256-GCM (lihat src/lib/crypto.ts).
+  nikEnc     Bytes?
+  kkEnc      Bytes?
+  phoneEnc   Bytes?
+  keyVersion Int    @default(1)
+  // Blind index HMAC-SHA256 untuk cari & jaga keunikan NIK tanpa dekripsi.
+  nikBlindIndex String? @unique
+
+  // Keamanan login
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime?
+
+  // MFA / TOTP (opsional, untuk Ketua RT/RW)
+  mfaEnabled       Boolean   @default(false) @map("mfa_enabled")
+  mfaSecret        String?   @map("mfa_secret")
+
+  // Alur verifikasi warga
+  privacyConsentAt DateTime?
+  verifiedAt       DateTime?
+  verifiedById     String?
+  erasedAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  refreshTokens       RefreshToken[]
+  bills               DuesBill[]
+  proofsUploaded      DuesPaymentProof[]  @relation("ProofUploader")
+  proofsVerified      DuesPaymentProof[]  @relation("ProofVerifier")
+  mutationsCreated    CashMutation[]
+  rsvps               EventRsvp[]
+  attendances         EventAttendance[]
+  announcementReads   AnnouncementRead[]
+  complaints          Complaint[]
+  upvotes             ComplaintUpvote[]
+  letters             LetterRequest[]
+  correctionsOfMe     BiodataCorrection[] @relation("CorrectionSubject")
+  correctionsByMe     BiodataCorrection[] @relation("CorrectionRequester")
+
+  @@index([rtId, role])
+  @@index([rtId, status])
+  @@index([status])
+  @@map("app_user")
+}
+
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique // hash dari refresh token (bukan token mentah)
+  familyId     String // seluruh family dicabut bila token lama dipakai ulang
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @unique
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_token")
+}
+
+model BiodataCorrection {
+  id            String           @id @default(cuid())
+  userId        String // subjek data
+  user          User             @relation("CorrectionSubject", fields: [userId], references: [id], onDelete: Cascade)
+  field         String // nama field, mis. "block", "phone", "nik"
+  oldValueEnc   Bytes // nilai lama (terenkripsi)
+  newValueEnc   Bytes // nilai baru (terenkripsi)
+  keyVersion    Int              @default(1)
+  status        CorrectionStatus @default(DIAJUKAN)
+  requestedById String
+  requestedBy   User             @relation("CorrectionRequester", fields: [requestedById], references: [id])
+  reviewedById  String?
+  reviewedAt    DateTime?
+  note          String?
+  createdAt     DateTime         @default(now())
+
+  @@index([userId])
+  @@index([status])
+  @@map("biodata_correction")
+}
+
+// --------------------------- KEUANGAN -----------------------------------
+
+model CashPocket {
+  id        String     @id @default(cuid())
+  rtId      String
+  rt        RT         @relation(fields: [rtId], references: [id], onDelete: Cascade)
+  type      PocketType
+  balance   BigInt     @default(0) // rupiah; HARUS = total mutasi
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  mutations CashMutation[]
+
+  @@unique([rtId, type]) // 4 kantong per RT
+  @@map("cash_pocket")
+}
+
+model DuesBill {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pos         DuesPos
+  period      String // "YYYY-MM"
+  periodYear  Int
+  periodMonth Int
+  amount      BigInt
+  dueDate     DateTime
+  status      DuesStatus @default(BELUM_BAYAR)
+  paidAt      DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  proofs DuesPaymentProof[]
+
+  @@unique([userId, period, pos]) // unik per user+periode+pos
+  @@index([userId, status]) // composite index tabel besar
+  @@index([status, dueDate])
+  @@index([periodYear, periodMonth])
+  @@map("dues_bill")
+}
+
+model DuesPaymentProof {
+  id              String        @id @default(cuid())
+  billId          String
+  bill            DuesBill      @relation(fields: [billId], references: [id], onDelete: Cascade)
+  userId          String // pengunggah
+  uploader        User          @relation("ProofUploader", fields: [userId], references: [id])
+  method          PaymentMethod
+  amount          BigInt
+  filePath        String
+  fileMime        String
+  status          ProofStatus   @default(MENUNGGU)
+  verifiedById    String?
+  verifier        User?         @relation("ProofVerifier", fields: [verifiedById], references: [id])
+  verifiedAt      DateTime?
+  rejectionReason String?
+  mutationId      String?       @unique // mutasi MASUK yang dibuat saat disetujui
+  createdAt       DateTime      @default(now())
+
+  @@index([billId])
+  @@index([status])
+  @@index([userId])
+  @@map("dues_payment_proof")
+}
+
+model CashMutation {
+  id             String            @id @default(cuid())
+  pocketId       String
+  pocket         CashPocket        @relation(fields: [pocketId], references: [id], onDelete: Cascade)
+  direction      MutationDirection
+  amount         BigInt
+  balanceAfter   BigInt // saldo berjalan setelah mutasi ini
+  description    String
+  category       String? // kategori pengeluaran
+  relatedProofId String?           @unique
+  createdById    String
+  createdBy      User              @relation(fields: [createdById], references: [id])
+  occurredAt     DateTime
+  createdAt      DateTime          @default(now())
+
+  @@index([pocketId, occurredAt]) // composite index tabel besar
+  @@index([createdById])
+  @@map("cash_mutation")
+}
+
+// --------------------------- KEGIATAN -----------------------------------
+
+model Event {
+  id          String   @id @default(cuid())
+  rtId        String
+  rt          RT       @relation(fields: [rtId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  startsAt    DateTime
+  location    String
+  quota       Int? // kuota RSVP (null = tanpa batas)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  rsvps       EventRsvp[]
+  attendances EventAttendance[]
+
+  @@index([rtId, startsAt])
+  @@map("event")
+}
+
+model EventRsvp {
+  id        String     @id @default(cuid())
+  eventId   String
+  event     Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    RsvpStatus
+  guests    Int        @default(0) // utk estimasi logistik (RSVP + 15%)
+  createdAt DateTime   @default(now())
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@map("event_rsvp")
+}
+
+model EventAttendance {
+  id           String           @id @default(cuid())
+  eventId      String
+  event        Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  method       AttendanceMethod
+  checkedInAt  DateTime         @default(now())
+  recordedById String?
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@map("event_attendance")
+}
+
+// --------------------------- PENGUMUMAN ---------------------------------
+
+model Announcement {
+  id          String            @id @default(cuid())
+  rtId        String
+  rt          RT                @relation(fields: [rtId], references: [id], onDelete: Cascade)
+  level       AnnouncementLevel @default(NORMAL)
+  title       String
+  body        String
+  createdById String
+  createdAt   DateTime          @default(now())
+
+  reads AnnouncementRead[]
+
+  @@index([rtId, createdAt])
+  @@map("announcement")
+}
+
+model AnnouncementRead {
+  id             String       @id @default(cuid())
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt         DateTime     @default(now())
+
+  @@unique([announcementId, userId])
+  @@index([userId])
+  @@map("announcement_read")
+}
+
+model MeetingArchive {
+  id             String   @id @default(cuid())
+  rtId           String
+  rt             RT       @relation(fields: [rtId], references: [id], onDelete: Cascade)
+  title          String
+  heldAt         DateTime
+  notesText      String // notulen (dapat dicari)
+  attachmentPath String?
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  @@index([rtId, heldAt])
+  @@map("meeting_archive")
+}
+
+// ---------------------------- ADUAN -------------------------------------
+
+model Complaint {
+  id          String            @id @default(cuid())
+  rtId        String
+  rt          RT                @relation(fields: [rtId], references: [id], onDelete: Cascade)
+  category    ComplaintCategory
+  title       String
+  description String
+  isAnonymous Boolean           @default(false) // sembunyikan identitas dari warga lain
+  reporterId  String // tetap disimpan utk kepemilikan & akses Ketua RT
+  reporter    User              @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  status      ComplaintStatus   @default(BARU)
+  targetHours Int // 24 / 48 / 72
+  targetDueAt DateTime
+  resolvedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  upvotes ComplaintUpvote[]
+
+  @@index([rtId, status])
+  @@index([rtId, category])
+  @@map("complaint")
+}
+
+model ComplaintUpvote {
+  id          String    @id @default(cuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([complaintId, userId]) // upvote 1x per akun
+  @@index([complaintId])
+  @@map("complaint_upvote")
+}
+
+// ---------------------------- SURAT -------------------------------------
+
+model LetterRequest {
+  id           String       @id @default(cuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         LetterType
+  purpose      String
+  status       LetterStatus @default(DIAJUKAN)
+  code         String       @unique // dipakai di /verifikasi-surat/:code
+  pdfPath      String?
+  hash         String? // SHA-256 dari berkas PDF
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([userId, status])
+  @@map("letter_request")
+}
+
+// --------------------------- AUDIT & FACT -------------------------------
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  seq       BigInt   @unique // urutan rantai (diisi via advisory lock di app)
+  actorId   String? // null = sistem
+  action    String
+  entity    String
+  entityId  String?
+  rtId      String?
+  payload   Json // TANPA data pribadi
+  prevHash  String
+  hash      String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([rtId, createdAt])
+  @@index([actorId])
+  @@map("audit_log")
+}
+
+model FactRtMetric {
+  id          String   @id @default(cuid())
+  rtId        String
+  rt          RT       @relation(fields: [rtId], references: [id], onDelete: Cascade)
+  period      String // "YYYY-MM"
+  metricKey   String // mis. "collection_rate", "cash_balance", "complaint_ontime_rate"
+  metricValue Decimal  @db.Decimal(18, 4)
+  isSimulated Boolean  @default(false)
+  computedAt  DateTime @default(now())
+
+  @@unique([rtId, period, metricKey])
+  @@index([rtId, period])
+  @@map("fact_rt_metric")
+}

@@ -1,0 +1,40 @@
+# deps
+node_modules/
+.pnp
+.pnp.js
+
+# env
+.env
+.env.*
+!.env.example
+
+# build
+dist/
+build/
+*.tsbuildinfo
+
+# prisma
+backend/prisma/*.db
+
+# uploads (bukti bayar, lampiran) - jangan commit data warga
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# logs
+*.log
+logs/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# test / coverage
+coverage/
+playwright-report/
+test-results/
+
+# local postgres cluster (hanya untuk verifikasi)
+pgdata/

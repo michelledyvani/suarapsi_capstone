@@ -1,0 +1,158 @@
+{
+  "info": {
+    "name": "Sistem Manajemen RT Digital",
+    "description": "Koleksi API RT Digital. Set variabel {{baseUrl}} (default http://localhost:4000). Jalankan 'Auth > Login' lebih dulu — access token otomatis tersimpan ke {{accessToken}} dan dipakai seluruh request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        { "name": "GET /api/health", "request": { "method": "GET", "url": "{{baseUrl}}/api/health" } }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /api/auth/login",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "const j = pm.response.json();",
+              "if (j.accessToken) { pm.collectionVariables.set('accessToken', j.accessToken); }"
+            ], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"ketua@rt.id\",\n  \"password\": \"<DEMO_PASSWORD>\"\n}" },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "POST /api/auth/register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Warga Baru\",\n  \"email\": \"warga.baru@rt.id\",\n  \"password\": \"Password#2026\",\n  \"nik\": \"3301010101010001\",\n  \"phone\": \"081200000000\",\n  \"rtCode\": \"RT-01\",\n  \"consent\": true\n}" },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        { "name": "POST /api/auth/refresh", "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/refresh" } },
+        { "name": "GET /api/auth/me", "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" } },
+        { "name": "POST /api/auth/logout", "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/logout" } }
+      ]
+    },
+    {
+      "name": "Keuangan (Warga)",
+      "item": [
+        { "name": "GET /api/keuangan/tagihan", "request": { "method": "GET", "url": "{{baseUrl}}/api/keuangan/tagihan" } },
+        { "name": "POST /api/keuangan/tagihan/:id/bukti", "request": { "method": "POST", "header": [], "body": { "mode": "formdata", "formdata": [ { "key": "method", "value": "TRANSFER", "type": "text" }, { "key": "file", "type": "file", "src": [] } ] }, "url": "{{baseUrl}}/api/keuangan/tagihan/:id/bukti" } },
+        { "name": "GET /api/keuangan/bukti/:id/file", "request": { "method": "GET", "url": "{{baseUrl}}/api/keuangan/bukti/:id/file" } }
+      ]
+    },
+    {
+      "name": "Admin — Warga",
+      "item": [
+        { "name": "GET /api/admin/warga", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/warga" } },
+        { "name": "POST /api/admin/warga/:id/verify", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"houseCode\": \"W-061\", \"block\": \"A\" }" }, "url": "{{baseUrl}}/api/admin/warga/:id/verify" } },
+        { "name": "POST /api/admin/warga/:id/reject", "request": { "method": "POST", "url": "{{baseUrl}}/api/admin/warga/:id/reject" } }
+      ]
+    },
+    {
+      "name": "Admin — Keuangan",
+      "item": [
+        { "name": "POST /api/admin/keuangan/tagihan/generate", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"period\": \"2026-12\", \"pos\": \"OPERASIONAL\", \"amount\": 25000 }" }, "url": "{{baseUrl}}/api/admin/keuangan/tagihan/generate" } },
+        { "name": "GET /api/admin/keuangan/bukti", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/keuangan/bukti" } },
+        { "name": "POST /api/admin/keuangan/bukti/:id/verifikasi", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"keputusan\": \"SETUJU\" }" }, "url": "{{baseUrl}}/api/admin/keuangan/bukti/:id/verifikasi" } },
+        { "name": "GET /api/admin/keuangan/kas", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/keuangan/kas" } },
+        { "name": "POST /api/admin/keuangan/pengeluaran", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"pos\": \"OPERASIONAL\", \"amount\": 50000, \"description\": \"ATK\" }" }, "url": "{{baseUrl}}/api/admin/keuangan/pengeluaran" } },
+        { "name": "GET /api/admin/keuangan/mutasi", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/keuangan/mutasi" } }
+      ]
+    },
+    {
+      "name": "Executive — SIE",
+      "item": [
+        { "name": "GET /api/executive/sie", "request": { "method": "GET", "url": "{{baseUrl}}/api/executive/sie" } },
+        { "name": "GET /api/executive/sie/keuangan", "request": { "method": "GET", "url": "{{baseUrl}}/api/executive/sie/keuangan" } },
+        { "name": "GET /api/executive/sie/keuangan/mutasi", "request": { "method": "GET", "url": "{{baseUrl}}/api/executive/sie/keuangan/mutasi" } },
+        { "name": "GET /api/executive/sie/proyeksi-kas", "request": { "method": "GET", "url": "{{baseUrl}}/api/executive/sie/proyeksi-kas" } },
+        { "name": "GET /api/executive/sie/presensi", "request": { "method": "GET", "url": "{{baseUrl}}/api/executive/sie/presensi" } },
+        { "name": "GET /api/executive/sie/aduan", "request": { "method": "GET", "url": "{{baseUrl}}/api/executive/sie/aduan" } },
+        { "name": "GET /api/executive/sie/proyeksi-aduan", "request": { "method": "GET", "url": "{{baseUrl}}/api/executive/sie/proyeksi-aduan" } },
+        { "name": "GET /api/executive/sie/export?format=csv", "request": { "method": "GET", "url": "{{baseUrl}}/api/executive/sie/export?format=csv" } }
+      ]
+    },
+    {
+      "name": "Akun",
+      "item": [
+        { "name": "GET /api/akun", "request": { "method": "GET", "url": "{{baseUrl}}/api/akun" } },
+        { "name": "POST /api/akun/koreksi", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"phone\": \"081299999999\" }" }, "url": "{{baseUrl}}/api/akun/koreksi" } },
+        { "name": "POST /api/akun/admin/:id/buka-nik", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"password\": \"<password Ketua RT>\" }" }, "url": "{{baseUrl}}/api/akun/admin/:id/buka-nik" } }
+      ]
+    },
+    {
+      "name": "Kegiatan",
+      "item": [
+        { "name": "GET /api/kegiatan", "request": { "method": "GET", "url": "{{baseUrl}}/api/kegiatan" } },
+        { "name": "POST /api/kegiatan", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"title\": \"Kerja Bakti\", \"startsAt\": \"2026-12-31T01:00:00.000Z\", \"quota\": 50 }" }, "url": "{{baseUrl}}/api/kegiatan" } },
+        { "name": "POST /api/kegiatan/:id/rsvp", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"status\": \"HADIR\" }" }, "url": "{{baseUrl}}/api/kegiatan/:id/rsvp" } },
+        { "name": "GET /api/kegiatan/:id/qr", "request": { "method": "GET", "url": "{{baseUrl}}/api/kegiatan/:id/qr" } },
+        { "name": "POST /api/kegiatan/:id/checkin", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"token\": \"<token QR>\" }" }, "url": "{{baseUrl}}/api/kegiatan/:id/checkin" } }
+      ]
+    },
+    {
+      "name": "Pengumuman",
+      "item": [
+        { "name": "GET /api/pengumuman", "request": { "method": "GET", "url": "{{baseUrl}}/api/pengumuman?pageSize=50" } },
+        { "name": "GET /api/pengumuman/unread", "request": { "method": "GET", "url": "{{baseUrl}}/api/pengumuman/unread" } },
+        { "name": "POST /api/pengumuman", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"level\": \"PENTING\", \"title\": \"Rapat RT\", \"body\": \"Malam ini pukul 20.00.\" }" }, "url": "{{baseUrl}}/api/pengumuman" } },
+        { "name": "POST /api/pengumuman/:id/baca", "request": { "method": "POST", "url": "{{baseUrl}}/api/pengumuman/:id/baca" } }
+      ]
+    },
+    {
+      "name": "Laporan (Aduan)",
+      "item": [
+        { "name": "GET /api/laporan", "request": { "method": "GET", "url": "{{baseUrl}}/api/laporan" } },
+        { "name": "POST /api/laporan", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"category\": \"KEBERSIHAN\", \"title\": \"Sampah menumpuk\", \"body\": \"Di pos ronda.\", \"anonymous\": false }" }, "url": "{{baseUrl}}/api/laporan" } },
+        { "name": "POST /api/laporan/:id/upvote", "request": { "method": "POST", "url": "{{baseUrl}}/api/laporan/:id/upvote" } },
+        { "name": "POST /api/laporan/:id/status", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"status\": \"DIPROSES\" }" }, "url": "{{baseUrl}}/api/laporan/:id/status" } }
+      ]
+    },
+    {
+      "name": "Surat",
+      "item": [
+        { "name": "GET /api/surat", "request": { "method": "GET", "url": "{{baseUrl}}/api/surat" } },
+        { "name": "POST /api/surat", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"jenis\": \"DOMISILI\", \"keperluan\": \"Administrasi bank\" }" }, "url": "{{baseUrl}}/api/surat" } },
+        { "name": "GET /api/surat/:id/pdf", "request": { "method": "GET", "url": "{{baseUrl}}/api/surat/:id/pdf" } },
+        { "name": "POST /api/surat/:id/setujui", "request": { "method": "POST", "url": "{{baseUrl}}/api/surat/:id/setujui" } }
+      ]
+    },
+    {
+      "name": "Arsip Rapat",
+      "item": [
+        { "name": "GET /api/arsip-rapat", "request": { "method": "GET", "url": "{{baseUrl}}/api/arsip-rapat" } },
+        { "name": "GET /api/arsip-rapat/:id/lampiran", "request": { "method": "GET", "url": "{{baseUrl}}/api/arsip-rapat/:id/lampiran" } }
+      ]
+    },
+    {
+      "name": "Audit",
+      "item": [
+        { "name": "GET /api/audit/verify", "request": { "method": "GET", "url": "{{baseUrl}}/api/audit/verify" } }
+      ]
+    },
+    {
+      "name": "Publik (tanpa login)",
+      "item": [
+        { "name": "GET /api/transparansi", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/api/transparansi" } },
+        { "name": "GET /api/verifikasi-surat/:code", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/api/verifikasi-surat/:code" } },
+        { "name": "POST /api/client-errors", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"message\": \"contoh error\", \"url\": \"/iuran\" }" }, "url": "{{baseUrl}}/api/client-errors" } }
+      ]
+    }
+  ]
+}

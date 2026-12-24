@@ -1,0 +1,122 @@
+@import 'tailwindcss';
+
+/* ============================================================
+   DESIGN SYSTEM — RT Digital
+   Hijau tua (utama), emas (CTA), latar krem; aksen per layanan.
+   Token warna/tipografi/jarak/radius/bayangan + light/dark.
+   ============================================================ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  /* Hijau tua — warna utama */
+  --color-brand-50: #eef6f0;
+  --color-brand-100: #d6ead9;
+  --color-brand-200: #aed6b7;
+  --color-brand-300: #7bbb8d;
+  --color-brand-400: #4e9d66;
+  --color-brand-500: #2f8049;
+  --color-brand-600: #1c6c3a;
+  --color-brand-700: #155e36; /* primary */
+  --color-brand-800: #124e2d;
+  --color-brand-900: #0e3b22; /* hero/footer */
+
+  /* Emas — CTA (teks gelap di atasnya) */
+  --color-gold-300: #f0d888;
+  --color-gold-400: #e5c25f;
+  --color-gold-500: #d2a638;
+  --color-gold-600: #ad821f;
+
+  /* Krem — latar terang */
+  --color-cream-50: #faf7ef;
+  --color-cream-100: #f3ecda;
+  --color-cream-200: #e8ddc2;
+
+  /* Radius & bayangan */
+  --radius-xl: 0.75rem; /* 12px */
+  --shadow-soft: 0 1px 2px rgb(14 59 34 / 0.06), 0 2px 8px rgb(14 59 34 / 0.06);
+}
+
+:root {
+  --touch-min: 48px; /* area sentuh minimum 48x48 (WCAG) */
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px; /* teks isi dasar >= 16px */
+}
+
+body {
+  @apply bg-cream-50 text-slate-900 antialiased;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+.dark body {
+  @apply bg-slate-950 text-slate-100;
+}
+
+img, svg, video, canvas { max-width: 100%; }
+
+/* Mode teks besar -> dasar 18px */
+.text-large { font-size: 18px; }
+
+/* Focus ring keyboard (hijau) */
+:focus-visible {
+  outline: 3px solid var(--color-brand-600);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ---------- Komponen reusable (di layer components agar utility bisa menimpa) ---------- */
+@layer components {
+  .btn {
+    min-height: var(--touch-min);
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-transparent px-5 font-semibold transition;
+  }
+  .btn-primary {
+    @apply border-brand-800 bg-brand-700 text-white hover:bg-brand-800;
+  }
+  /* CTA emas dengan teks hijau gelap (kontras tinggi) */
+  .btn-gold {
+    @apply border-gold-600 bg-gold-500 text-brand-900 hover:bg-gold-400;
+  }
+  .btn-outline {
+    @apply border-brand-700 bg-transparent text-brand-700 hover:bg-brand-50 dark:text-brand-200 dark:hover:bg-brand-900/40;
+  }
+  .btn-ghost {
+    @apply border-slate-300 bg-white text-slate-800 hover:bg-slate-100;
+  }
+  .dark .btn-ghost {
+    @apply border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700;
+  }
+  .btn-icon {
+    min-height: var(--touch-min);
+    min-width: var(--touch-min);
+    @apply inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700;
+  }
+
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white p-5 shadow-sm;
+  }
+  .dark .card {
+    @apply border-slate-700 bg-slate-900;
+  }
+
+  .input {
+    min-height: var(--touch-min);
+    @apply w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900;
+  }
+  .dark .input {
+    @apply border-slate-700 bg-slate-800 text-slate-100;
+  }
+  .label {
+    @apply mb-1 block font-semibold text-slate-700;
+  }
+  .dark .label {
+    @apply text-slate-200;
+  }
+
+  /* Kontainer lebar untuk halaman publik (landing/transparansi) */
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-4;
+  }
+}
