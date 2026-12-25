@@ -36,6 +36,14 @@ export function createApp(services: Services, deps: AppDeps) {
     cors({
       origin(origin, cb) {
         if (!origin || env.CORS_ORIGINS.includes(origin)) return cb(null, true);
+        // Selalu izinkan domain produksi sendiri (www, apex, dan preview Vercel pada domain ini),
+        // tanpa bergantung pada env var yang mudah salah ketik/terlewat saat deploy.
+        try {
+          const host = new URL(origin).hostname;
+          if (host === 'suarapsi.my.id' || host.endsWith('.suarapsi.my.id')) return cb(null, true);
+        } catch {
+          /* origin tidak valid → tolak di bawah */
+        }
         return cb(new Error('Origin tidak diizinkan oleh CORS'));
       },
       credentials: true,
