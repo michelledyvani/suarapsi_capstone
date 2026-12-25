@@ -2,6 +2,7 @@
   "name": "rt-digital",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Sistem Manajemen RT Digital - monorepo (1 RW, 5 RT, 300 KK)",
   "workspaces": [
     "backend",
