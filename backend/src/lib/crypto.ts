@@ -42,7 +42,9 @@ const KEY_RING: Record<number, Buffer> = {
   [KEY_VERSION]: ENCRYPTION_KEY,
 };
 
-export function encrypt(plaintext: string): Buffer {
+// Mengembalikan Uint8Array (bukan Buffer) agar cocok dengan tipe kolom `Bytes`
+// Prisma (Uint8Array<ArrayBuffer>) di TypeScript 5.7+/@types/node 22+.
+export function encrypt(plaintext: string): Uint8Array<ArrayBuffer> {
   const iv = randomBytes(IV_LEN);
   const cipher = createCipheriv('aes-256-gcm', ENCRYPTION_KEY, iv);
   const ciphertext = Buffer.concat([
@@ -51,7 +53,7 @@ export function encrypt(plaintext: string): Buffer {
   ]);
   const tag = cipher.getAuthTag();
   const header = Buffer.from([FORMAT_VERSION, KEY_VERSION]);
-  return Buffer.concat([header, iv, tag, ciphertext]);
+  return new Uint8Array(Buffer.concat([header, iv, tag, ciphertext]));
 }
 
 export function decrypt(blob: Buffer | Uint8Array | null | undefined): string | null {

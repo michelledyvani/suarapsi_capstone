@@ -117,7 +117,7 @@ export function createFinanceRepo(prisma: PrismaClient): FinanceRepo {
           data: {
             billId: input.billId, userId: input.userId, method: input.method as never,
             amount: input.amount, filePath: input.filePath, fileMime: input.fileMime,
-            fileData: input.fileData ?? null,
+            fileData: input.fileData ? new Uint8Array(input.fileData) : null,
             status: PProof.MENUNGGU,
           },
           include: { bill: { select: { user: { select: { rtId: true } } } } },

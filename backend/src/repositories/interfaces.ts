@@ -38,9 +38,9 @@ export interface CreatePendingUserInput {
   passwordHash: string;
   rtId: string;
   fullName: string;
-  nikEnc: Buffer;
-  kkEnc: Buffer;
-  phoneEnc: Buffer;
+  nikEnc: Uint8Array<ArrayBuffer>;
+  kkEnc: Uint8Array<ArrayBuffer>;
+  phoneEnc: Uint8Array<ArrayBuffer>;
   keyVersion: number;
   nikBlindIndex: string;
   privacyConsentAt: Date;
