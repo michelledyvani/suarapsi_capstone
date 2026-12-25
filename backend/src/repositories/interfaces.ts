@@ -111,6 +111,8 @@ export interface AuditRepo {
   ): Promise<AuditRow>;
   /** Ambil baris berurutan seq untuk verifikasi rantai (dengan paging). */
   listOrdered(afterSeq: bigint, limit: number): Promise<AuditRow[]>;
+  /** Daftar audit terbaru (seq menurun) untuk tampilan UI /admin/audit-logs. */
+  listRecent(page: number, pageSize: number): Promise<Paginated<AuditRow>>;
   count(): Promise<number>;
 }
 
@@ -128,6 +130,8 @@ export interface CreateProofInput {
   amount: bigint;
   filePath: string;
   fileMime: string;
+  /** Byte gambar bukti (disimpan di DB agar jalan di serverless). Opsional demi kompatibilitas. */
+  fileData?: Buffer | null;
 }
 
 export interface CreateExpenseInput {
@@ -158,6 +162,8 @@ export interface FinanceRepo {
 
   createProof(input: CreateProofInput): Promise<ProofRecord>;
   getProofById(id: string): Promise<ProofRecord | null>;
+  /** Ambil byte berkas bukti dari penyimpanan (DB). Null bila tak ada berkas. */
+  getProofBytes(id: string): Promise<{ fileData: Buffer; fileMime: string } | null>;
   listPendingProofsByRt(rtId: string, page: number, pageSize: number): Promise<Paginated<ProofRecord>>;
   /** Setujui bukti -> dalam 1 transaksi: CAS status MENUNGGU, buat mutasi MASUK, saldo, bill LUNAS. */
   approveProof(proofId: string, verifierId: string): Promise<ApproveResult>;

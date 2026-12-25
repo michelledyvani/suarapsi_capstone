@@ -1,18 +1,22 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { Download, AlertTriangle } from 'lucide-react';
 import { apiGet, apiBlob } from '../lib/api';
 import { useAuth } from '../store/auth';
 import { formatRupiah } from '../lib/format';
 
-type Tab = 'kpi' | 'whatif' | 'proyeksi' | 'presensi' | 'aduan';
-interface Kpi { key: string; title: string; display: string; label: 'AMAN' | 'WASPADA' | 'BAHAYA'; formula: string }
+type Tab = 'kpi' | 'bsc' | 'benchmark' | 'whatif' | 'proyeksi' | 'presensi' | 'aduan';
+type Label = 'AMAN' | 'WASPADA' | 'BAHAYA';
+interface Kpi { key: string; title: string; display: string; value: number; label: Label; formula: string; perspective: string }
+interface PerRt { rtId: string; rtNumber: number; kpis: { key: string; label: Label; display: string; value: number }[] }
 interface Overview {
   scope: 'RT' | 'RW';
   kpis: Kpi[];
+  rwAverage?: Kpi[];
   ringkasan: { kas: Record<string, number> };
-  perRt?: { rtId: string; rtNumber: number; kpis: { key: string; label: string; display: string }[] }[];
+  perRt?: PerRt[];
 }
+const BSC_ORDER = ['Keuangan', 'Layanan Warga', 'Proses Internal', 'Partisipasi & Transparansi'] as const;
 const TONE: Record<string, string> = { AMAN: 'bg-green-100 text-green-800', WASPADA: 'bg-amber-100 text-amber-800', BAHAYA: 'bg-red-100 text-red-800' };
 const POCKET_LABEL: Record<string, string> = { OPERASIONAL: 'Operasional', SOSIAL_KEMATIAN: 'Sosial/Kematian', PEMBANGUNAN: 'Pembangunan', DARURAT: 'Darurat', total: 'Total' };
 
@@ -54,8 +58,11 @@ export function DashboardPage() {
         </div>
       )}
 
+      {/* Management by Exception: muncul otomatis saat ada KPI BAHAYA */}
+      {overview.data && <ManagementException kpis={overview.data.kpis} />}
+
       <div className="flex flex-wrap gap-2">
-        {([['kpi', 'KPI'], ['whatif', 'What-if'], ['proyeksi', 'Proyeksi Kas'], ['presensi', 'Presensi'], ['aduan', 'Aduan']] as [Tab, string][]).map(([k, l]) => (
+        {([['kpi', 'KPI'], ['bsc', 'Balanced Scorecard'], ['benchmark', 'Benchmarking'], ['whatif', 'What-if'], ['proyeksi', 'Proyeksi Kas'], ['presensi', 'Presensi'], ['aduan', 'Aduan']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-brand-700 text-white' : 'btn-ghost'}`}>{l}</button>
         ))}
       </div>
@@ -92,6 +99,10 @@ export function DashboardPage() {
         </div>
       )}
 
+      {tab === 'bsc' && overview.data && <BalancedScorecard kpis={overview.data.kpis} />}
+      {tab === 'benchmark' && overview.data && (
+        <Benchmarking scope={overview.data.scope} kpis={overview.data.kpis} rwAverage={overview.data.rwAverage} perRt={overview.data.perRt} />
+      )}
       {tab === 'whatif' && <WhatIf rtParam={rtParam} />}
       {tab === 'proyeksi' && <ProyeksiKas rtParam={rtParam} />}
       {tab === 'presensi' && <Presensi rtParam={rtParam} />}
@@ -318,6 +329,144 @@ function Aduan({ rtParam }: { rtParam: string }) {
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+// ---- Pengayaan SIE: Management by Exception, Balanced Scorecard, Peer Benchmarking ----
+const ACTION: Record<string, string> = {
+  tingkat_penagihan: 'Kirim pengingat & tagih ulang tunggakan.',
+  rasio_tunggakan: 'Prioritaskan penagihan warga menunggak.',
+  likuiditas_kas: 'Tahan pengeluaran non-esensial.',
+  dana_darurat: 'Alokasikan dana ke kantong Darurat.',
+  antrean_verifikasi: 'Verifikasi bukti bayar yang menumpuk.',
+  arus_kas_bersih: 'Tinjau pengeluaran bulan ini.',
+  ketepatan_bayar: 'Dorong pembayaran tepat waktu.',
+  beban_per_kk: 'Evaluasi beban operasional per KK.',
+  saldo_per_kk: 'Tingkatkan saldo kas RT.',
+};
+
+function ManagementException({ kpis }: { kpis: Kpi[] }) {
+  const danger = kpis.filter((k) => k.label === 'BAHAYA');
+  const warn = kpis.filter((k) => k.label === 'WASPADA');
+  if (danger.length === 0 && warn.length === 0) {
+    return (
+      <div className="card flex items-center gap-2 border-l-4 border-l-emerald-500">
+        <span className="font-semibold text-emerald-700 dark:text-emerald-400">✓ Semua indikator dalam batas aman.</span>
+      </div>
+    );
+  }
+  return (
+    <div className="card space-y-2 border-l-4 border-l-red-500">
+      <h3 className="flex items-center gap-2 font-bold text-red-700 dark:text-red-400">
+        <AlertTriangle className="h-5 w-5" aria-hidden /> Perlu Tindakan Segera
+      </h3>
+      <ul className="space-y-1.5 text-sm">
+        {danger.map((k) => (
+          <li key={k.key}>
+            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">BAHAYA</span>{' '}
+            <strong>{k.title}</strong> — {k.display}. {ACTION[k.key] ?? 'Tindak lanjuti segera.'}
+          </li>
+        ))}
+        {warn.map((k) => (
+          <li key={k.key} className="text-slate-600 dark:text-slate-300">
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">WASPADA</span>{' '}
+            <strong>{k.title}</strong> — {k.display}.
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function BalancedScorecard({ kpis }: { kpis: Kpi[] }) {
+  return (
+    <div className="space-y-5">
+      <p className="text-sm text-slate-600 dark:text-slate-400">KPI dikelompokkan ke 4 perspektif Balanced Scorecard.</p>
+      {BSC_ORDER.map((persp) => {
+        const group = kpis.filter((k) => k.perspective === persp);
+        if (group.length === 0) return null;
+        return (
+          <div key={persp}>
+            <h3 className="mb-2 font-semibold">{persp}</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {group.map((k) => (
+                <div key={k.key} className="card">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">{k.title}</span>
+                    <span className={`rounded-full px-3 py-1 text-sm font-semibold ${TONE[k.label]}`}>{k.label}</span>
+                  </div>
+                  <div className="mt-1 text-2xl font-bold tabular-nums">{k.display}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Benchmarking({ scope, kpis, rwAverage, perRt }: { scope: 'RT' | 'RW'; kpis: Kpi[]; rwAverage?: Kpi[]; perRt?: PerRt[] }) {
+  const avgByKey: Record<string, Kpi> = Object.fromEntries((rwAverage ?? []).map((k) => [k.key, k]));
+  if (scope === 'RW' && perRt && perRt.length > 0) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-slate-600 dark:text-slate-400">Perbandingan tiap RT terhadap rata-rata RW.</p>
+        <div className="card overflow-x-auto p-0">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-left dark:border-slate-700">
+                <th className="p-3">KPI</th>
+                {perRt.map((r) => <th key={r.rtId} className="p-3 whitespace-nowrap">RT {String(r.rtNumber).padStart(2, '0')}</th>)}
+                <th className="p-3 whitespace-nowrap">Rata-rata RW</th>
+              </tr>
+            </thead>
+            <tbody>
+              {kpis.map((k) => (
+                <tr key={k.key} className="border-b border-slate-100 dark:border-slate-800">
+                  <td className="p-3 font-medium">{k.title}</td>
+                  {perRt.map((r) => {
+                    const cell = r.kpis.find((x) => x.key === k.key);
+                    return (
+                      <td key={r.rtId} className="p-3">
+                        <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${cell ? TONE[cell.label] : ''}`}>{cell?.display ?? '—'}</span>
+                      </td>
+                    );
+                  })}
+                  <td className="p-3 font-semibold tabular-nums">{avgByKey[k.key]?.display ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  // KETUA_RT: posisi RT sendiri vs rata-rata RW
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-slate-600 dark:text-slate-400">Posisi RT Anda dibanding rata-rata seluruh RW.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {kpis.map((k) => (
+          <div key={k.key} className="card">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">{k.title}</span>
+              <span className={`rounded-full px-3 py-1 text-sm font-semibold ${TONE[k.label]}`}>{k.label}</span>
+            </div>
+            <div className="mt-2 flex items-end justify-between">
+              <div>
+                <div className="text-2xl font-bold tabular-nums">{k.display}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">RT Anda</div>
+              </div>
+              <div className="text-right">
+                <div className="text-lg font-semibold tabular-nums text-slate-500 dark:text-slate-400">{avgByKey[k.key]?.display ?? '—'}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Rata-rata RW</div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

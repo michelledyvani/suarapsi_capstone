@@ -11,6 +11,6 @@ export const prisma =
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
-}
+// Cache di global SELALU (termasuk produksi): di serverless/Vercel tiap invocation
+// "hangat" memakai ulang client yang sama → hindari ledakan koneksi ke Postgres.
+globalForPrisma.prisma = prisma;

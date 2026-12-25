@@ -9,5 +9,6 @@ export function auditRoutes(services: Services): Router {
   const r = Router();
   const c = makeAuditController(services);
   r.get('/verify', requireAuth, requireRole('KETUA_RT', 'KETUA_RW'), asyncHandler(c.verify));
+  r.get('/logs', requireAuth, requireRole('KETUA_RT', 'KETUA_RW'), asyncHandler(c.list));
   return r;
 }

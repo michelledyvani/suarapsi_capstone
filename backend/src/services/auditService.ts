@@ -3,9 +3,21 @@ import { computeAuditHash, GENESIS_HASH, type AuditEntryInput } from '../lib/aud
 import type { AuditAppendInput, AuditRepo } from '../repositories/interfaces.js';
 import type { AuditRow } from '../types/domain.js';
 
+export interface AuditLogView {
+  seq: string;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  actorId: string | null;
+  rtId: string | null;
+  createdAt: Date;
+  hash: string;
+}
+
 export interface AuditService {
   append(input: AuditAppendInput): Promise<AuditRow>;
   verify(): Promise<{ ok: boolean; checked: number; brokenSeq: string | null }>;
+  list(page: number, pageSize: number): Promise<{ items: AuditLogView[]; total: number; page: number; pageSize: number }>;
 }
 
 export function makeAuditService(repo: AuditRepo): AuditService {
@@ -55,6 +67,25 @@ export function makeAuditService(repo: AuditRepo): AuditService {
         if (rows.length < PAGE) break;
       }
       return { ok: true, checked, brokenSeq: null };
+    },
+
+    async list(page, pageSize) {
+      const { items, total } = await repo.listRecent(page, pageSize);
+      return {
+        items: items.map((r) => ({
+          seq: r.seq.toString(),
+          action: r.action,
+          entity: r.entity,
+          entityId: r.entityId,
+          actorId: r.actorId,
+          rtId: r.rtId,
+          createdAt: r.createdAt,
+          hash: r.hash,
+        })),
+        total,
+        page,
+        pageSize,
+      };
     },
   };
 }

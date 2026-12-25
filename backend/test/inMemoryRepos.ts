@@ -41,7 +41,7 @@ interface BillFull {
 }
 interface ProofFull {
   id: string; billId: string; userId: string; method: PaymentMethod; amount: bigint;
-  filePath: string; fileMime: string; status: ProofStatusLite; verifiedById: string | null;
+  filePath: string; fileMime: string; fileData?: Buffer | null; status: ProofStatusLite; verifiedById: string | null;
 }
 type ProofStatusLite = 'MENUNGGU' | 'DISETUJUI' | 'DITOLAK';
 
@@ -227,6 +227,11 @@ export function createInMemoryRepos() {
     async listOrdered(afterSeq, limit) {
       return audit.filter((r) => r.seq > afterSeq).slice(0, limit).map((r) => ({ ...r }));
     },
+    async listRecent(page, pageSize) {
+      const sorted = [...audit].sort((a, b) => (a.seq > b.seq ? -1 : 1));
+      const start = (page - 1) * pageSize;
+      return { items: sorted.slice(start, start + pageSize).map((r) => ({ ...r })), total: audit.length };
+    },
     async count() {
       return audit.length;
     },
@@ -288,12 +293,18 @@ export function createInMemoryRepos() {
       const proof: ProofFull = {
         id: randomUUID(), billId: input.billId, userId: input.userId, method: input.method,
         amount: input.amount, filePath: input.filePath, fileMime: input.fileMime,
+        fileData: input.fileData ?? null,
         status: 'MENUNGGU', verifiedById: null,
       };
       proofs.set(proof.id, proof);
       const bill = bills.get(input.billId);
       if (bill) bill.status = 'MENUNGGU_VERIFIKASI';
       return mapProof(proof);
+    },
+    async getProofBytes(id) {
+      const p = proofs.get(id);
+      if (!p || !p.fileData) return null;
+      return { fileData: p.fileData, fileMime: p.fileMime };
     },
     async getProofById(id) {
       const p = proofs.get(id);

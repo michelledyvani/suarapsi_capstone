@@ -41,6 +41,13 @@ export function createAuditRepo(prisma: PrismaClient): AuditRepo {
       });
       return rows.map(map);
     },
+    async listRecent(page, pageSize) {
+      const [rows, total] = await Promise.all([
+        prisma.auditLog.findMany({ orderBy: { seq: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+        prisma.auditLog.count(),
+      ]);
+      return { items: rows.map(map), total };
+    },
     async count() {
       return prisma.auditLog.count();
     },

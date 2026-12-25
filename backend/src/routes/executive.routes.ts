@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { requireAuth } from '../middleware/auth.js';
-import { executiveAccess } from '../middleware/rbac.js';
+import { executiveAccess, requireRole } from '../middleware/rbac.js';
 import { makeExecutiveController } from '../controllers/executiveController.js';
 import type { Services } from '../services/index.js';
 
@@ -19,5 +19,6 @@ export function executiveRoutes(services: Services): Router {
   r.get('/sie/aduan', asyncHandler(c.aduan));
   r.get('/sie/proyeksi-aduan', asyncHandler(c.proyeksiAduan));
   r.get('/sie/export', asyncHandler(c.exportReport));
+  r.post('/sie/etl', requireRole('KETUA_RW'), asyncHandler(c.etl));
   return r;
 }

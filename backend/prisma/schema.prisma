@@ -5,7 +5,9 @@
 // =========================================================================
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // "native" untuk dev lokal; "rhel-openssl-3.0.x" untuk runtime serverless Vercel (AWS Lambda).
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -295,6 +297,7 @@ model DuesPaymentProof {
   amount          BigInt
   filePath        String
   fileMime        String
+  fileData        Bytes? // byte gambar bukti; disimpan di DB agar jalan di serverless (Vercel)
   status          ProofStatus   @default(MENUNGGU)
   verifiedById    String?
   verifier        User?         @relation("ProofVerifier", fields: [verifiedById], references: [id])

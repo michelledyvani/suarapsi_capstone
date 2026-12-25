@@ -1,8 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Toast } from '../components/Toast';
+import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Megaphone, Check, Share2 } from 'lucide-react';
-import { apiGet, apiPost, streamAnnouncements, ApiError } from '../lib/api';
+import { apiGet, apiPost, ApiError } from '../lib/api';
 import { useAuth } from '../store/auth';
 
 interface Ann { id: string; level: 'NORMAL' | 'PENTING' | 'DARURAT'; title: string; body: string; createdAt: string; waShareUrl: string }
@@ -14,18 +13,8 @@ export function PengumumanPage() {
   const qc = useQueryClient();
   const user = useAuth((s) => s.user)!;
   const isAdmin = user.role === 'PENGURUS' || user.role === 'KETUA_RT';
-  const [live, setLive] = useState<string | null>(null);
-  const list = useQuery({ queryKey: ['peng', 'list'], queryFn: () => apiGet<{ items: Ann[] }>('/api/pengumuman?pageSize=50') });
-
-  // SSE: pengumuman baru langsung muncul.
-  useEffect(() => {
-    const stop = streamAnnouncements((a) => {
-      setLive(`Pengumuman baru: ${a.title}`);
-      qc.invalidateQueries({ queryKey: ['peng'] });
-      qc.invalidateQueries({ queryKey: ['pengumuman', 'unread'] });
-      });
-    return stop;
-  }, [qc]);
+  // Polling tiap 15 dtk (pengganti SSE agar jalan di serverless/Vercel).
+  const list = useQuery({ queryKey: ['peng', 'list'], queryFn: () => apiGet<{ items: Ann[] }>('/api/pengumuman?pageSize=50'), refetchInterval: 15000 });
 
   async function markRead(id: string) {
     await apiPost(`/api/pengumuman/${id}/baca`);
@@ -35,8 +24,6 @@ export function PengumumanPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Pengumuman</h1>
-      {live && <Toast message={live} tone="info" onClose={() => setLive(null)} />}
-
       {isAdmin && <CreateForm onDone={() => qc.invalidateQueries({ queryKey: ['peng'] })} />}
 
       {list.isLoading && <p className="text-slate-600 dark:text-slate-400">Memuat…</p>}

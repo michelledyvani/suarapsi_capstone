@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../middleware/error.js';
+import { randomUUID } from 'node:crypto';
 import { sanitizeImage } from '../lib/imageSanitize.js';
-import { saveUploadBuffer, resolveUploadPath } from '../lib/storage.js';
 import { paginationSchema } from '../validation/admin.schemas.js';
 import {
   billQuerySchema,
@@ -25,21 +25,18 @@ export function makeFinanceController(services: Services) {
       const { method } = submitProofSchema.parse(req.body);
       if (!req.file) throw new AppError(400, 'BERKAS', 'Mohon lampirkan foto bukti bayar (JPG/PNG).');
       const clean = sanitizeImage(req.file.buffer); // melempar InvalidImageError bila bukan JPG/PNG
-      const filename = await saveUploadBuffer(clean.buffer, clean.ext);
       const result = await services.finance.submitProof(req.user!, req.params.id!, {
-        method, filePath: filename, fileMime: clean.mime,
+        method,
+        filePath: `${randomUUID()}.${clean.ext}`, // nama logis saja; byte disimpan di DB
+        fileMime: clean.mime,
+        fileData: clean.buffer,
       });
       res.status(201).json(result);
     },
 
     async getProofFile(req: Request, res: Response) {
-      const { filePath, mime } = await services.finance.getProofFile(req.user!, req.params.id!);
-      res.type(mime);
-      res.sendFile(resolveUploadPath(filePath), (err) => {
-        if (err && !res.headersSent) {
-          res.status(404).json({ error: { code: 'TIDAK_DITEMUKAN', message: 'Berkas tidak ditemukan.' } });
-        }
-      });
+      const { data, mime } = await services.finance.getProofFile(req.user!, req.params.id!);
+      res.type(mime).send(data);
     },
 
     // ---- Pengurus/Ketua (/admin/keuangan) ----

@@ -1,6 +1,6 @@
 import {
   Home, Wallet, User, UserCheck, Landmark, BarChart3,
-  Megaphone, CalendarDays, MessageSquareWarning, FileText, Archive, type LucideIcon,
+  Megaphone, CalendarDays, MessageSquareWarning, FileText, Archive, ShieldCheck, type LucideIcon,
 } from 'lucide-react';
 import type { Role } from '../lib/types';
 
@@ -20,6 +20,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/keuangan', label: 'Keuangan', icon: Landmark, roles: ['PENGURUS', 'KETUA_RT'] },
   { to: '/admin/warga', label: 'Warga', icon: UserCheck, roles: ['KETUA_RT'] },
   { to: '/executive/sie', label: 'Dashboard', icon: BarChart3, roles: ['KETUA_RT', 'KETUA_RW'] },
+  { to: '/admin/audit-logs', label: 'Log Audit', icon: ShieldCheck, roles: ['KETUA_RT', 'KETUA_RW'] },
   { to: '/pengumuman', label: 'Pengumuman', icon: Megaphone, roles: ['WARGA', 'PENGURUS', 'KETUA_RT', 'KETUA_RW'] },
   { to: '/kegiatan', label: 'Kegiatan', icon: CalendarDays, roles: ['WARGA', 'PENGURUS', 'KETUA_RT', 'KETUA_RW'] },
   { to: '/arsip-rapat', label: 'Arsip Rapat', icon: Archive, roles: ['WARGA', 'PENGURUS', 'KETUA_RT', 'KETUA_RW'] },

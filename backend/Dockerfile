@@ -25,5 +25,7 @@ COPY --from=builder /app/backend/package.json ./package.json
 RUN mkdir -p uploads && chown -R app:app /app
 USER app
 EXPOSE 4000
-# Terapkan migrasi lalu jalankan server.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+# Proyek ini memakai `prisma db push` (belum ada folder migrations), jadi skema
+# didorong SEKALI lewat job/shell host (lihat tutorial), bukan saat start.
+# Start: langsung jalankan server (listen di env.PORT; host inject PORT otomatis).
+CMD ["node", "dist/server.js"]

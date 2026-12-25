@@ -117,6 +117,7 @@ export function createFinanceRepo(prisma: PrismaClient): FinanceRepo {
           data: {
             billId: input.billId, userId: input.userId, method: input.method as never,
             amount: input.amount, filePath: input.filePath, fileMime: input.fileMime,
+            fileData: input.fileData ?? null,
             status: PProof.MENUNGGU,
           },
           include: { bill: { select: { user: { select: { rtId: true } } } } },
@@ -131,6 +132,14 @@ export function createFinanceRepo(prisma: PrismaClient): FinanceRepo {
         where: { id }, include: { bill: { select: { user: { select: { rtId: true } } } } },
       });
       return p ? mapProof(p) : null;
+    },
+
+    async getProofBytes(id) {
+      const p = await prisma.duesPaymentProof.findUnique({
+        where: { id }, select: { fileData: true, fileMime: true },
+      });
+      if (!p || !p.fileData) return null;
+      return { fileData: Buffer.from(p.fileData), fileMime: p.fileMime };
     },
 
     async listPendingProofsByRt(rtId, page, pageSize): Promise<Paginated<ProofRecord>> {

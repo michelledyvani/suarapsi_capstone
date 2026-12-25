@@ -14,5 +14,11 @@ export function makeAuditController(services: Services) {
           : 'Rantai audit terdeteksi tidak konsisten.',
       });
     },
+
+    async list(req: Request, res: Response) {
+      const page = Math.max(1, Number(req.query.page ?? 1) || 1);
+      const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize ?? 25) || 25));
+      res.json(await services.audit.list(page, pageSize));
+    },
   };
 }

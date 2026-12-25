@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { AppError } from '../middleware/error.js';
-import { computeKpis, type KpiResult } from '../config/kpi.js';
+import { computeKpis, buildKpiResult, type KpiResult } from '../config/kpi.js';
 import { buildSimplePdf } from '../lib/pdf.js';
 import type { DashboardExtraRepo, DashboardRepo, FinanceRepo } from '../repositories/interfaces.js';
 import type { AuthUser, PocketType, RtFinanceSummary } from '../types/domain.js';
@@ -55,6 +55,7 @@ function sumSummaries(list: RtFinanceSummary[], period: string): RtFinanceSummar
 const kpiView = (k: KpiResult) => ({
   key: k.key, title: k.title, value: Number(k.value.toFixed(4)), display: k.display,
   label: k.label, unit: k.unit, formula: k.formula, thresholds: k.thresholds,
+  perspective: k.perspective,
 });
 const pocketsView = (s: RtFinanceSummary) => ({
   OPERASIONAL: n(s.pockets.OPERASIONAL), SOSIAL_KEMATIAN: n(s.pockets.SOSIAL_KEMATIAN),
@@ -100,10 +101,26 @@ export function makeDashboardService(repo: DashboardRepo, finance: FinanceRepo, 
           arusKasBulanIni: { masuk: n(aggregate.month.inflow), keluar: n(aggregate.month.outflow), bersih: n(aggregate.month.net) },
         },
       };
+      // Peer benchmarking: rata-rata RW per-KPI (mean lintas RT).
+      // Untuk KETUA_RT, muat semua RT hanya untuk menghitung RATA-RATA (tidak membuka data per-RT lain).
+      const allForAvg = scopeRt ? await summariesForScope(null, period) : summaries;
+      const perRtResults = allForAvg.map((s) => computeKpis(s));
+      const nRt = Math.max(perRtResults.length, 1);
+      const keys = computeKpis(aggregate).map((k) => k.key);
+      const rwAverage = keys.map((key, i) => {
+        const mean = perRtResults.reduce((acc, r) => acc + r[i]!.value, 0) / nRt;
+        return kpiView(buildKpiResult(key, mean));
+      });
+      body.rwAverage = rwAverage;
+
       if (!scopeRt) {
         body.perRt = summaries
           .sort((a, b) => a.rtNumber - b.rtNumber)
-          .map((s) => ({ rtId: s.rtId, rtNumber: s.rtNumber, kpis: computeKpis(s).map((k) => ({ key: k.key, label: k.label, display: k.display })) }));
+          .map((s) => ({
+            rtId: s.rtId,
+            rtNumber: s.rtNumber,
+            kpis: computeKpis(s).map((k) => ({ key: k.key, label: k.label, display: k.display, value: Number(k.value.toFixed(4)) })),
+          }));
       }
       return body;
     },

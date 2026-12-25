@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { currentPeriod } from '../services/dashboardService.js';
+import { runEtlAndReconcile } from '../services/etlService.js';
 import {
   sieQuerySchema,
   keuanganQuerySchema,
@@ -52,6 +53,11 @@ export function makeExecutiveController(services: Services) {
       res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
       res.setHeader('X-Checksum-SHA256', file.checksum);
       res.send(file.buffer);
+    },
+    // ETL terjadwal + rekonsiliasi saldo (KETUA_RW).
+    async etl(req: Request, res: Response) {
+      const { period } = sieQuerySchema.parse(req.query);
+      res.json(await runEtlAndReconcile(period ?? currentPeriod()));
     },
   };
 }

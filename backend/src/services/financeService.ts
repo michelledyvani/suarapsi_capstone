@@ -34,8 +34,8 @@ const page = <T, V>(res: Paginated<T>, map: (t: T) => V) => ({ items: res.items.
 
 export interface FinanceService {
   listMyBills(u: AuthUser, f: BillFilter, page: number, size: number): Promise<unknown>;
-  submitProof(u: AuthUser, billId: string, data: { method: PaymentMethod; filePath: string; fileMime: string }): Promise<unknown>;
-  getProofFile(u: AuthUser, proofId: string): Promise<{ filePath: string; mime: string }>;
+  submitProof(u: AuthUser, billId: string, data: { method: PaymentMethod; filePath: string; fileMime: string; fileData?: Buffer }): Promise<unknown>;
+  getProofFile(u: AuthUser, proofId: string): Promise<{ data: Buffer; mime: string }>;
   generateBills(u: AuthUser, period: string): Promise<{ created: number; period: string }>;
   listRtBills(u: AuthUser, f: BillFilter, page: number, size: number): Promise<unknown>;
   listPendingProofs(u: AuthUser, page: number, size: number): Promise<unknown>;
@@ -73,7 +73,7 @@ export function makeFinanceService(repo: FinanceRepo, audit: AuditService): Fina
       }
       const proof = await repo.createProof({
         billId: bill.id, userId: u.id, method: data.method, amount: bill.amount,
-        filePath: data.filePath, fileMime: data.fileMime,
+        filePath: data.filePath, fileMime: data.fileMime, fileData: data.fileData ?? null,
       });
       await audit.append({
         actorId: u.id, action: 'payment.proof_submitted', entity: 'DuesPaymentProof',
@@ -90,7 +90,9 @@ export function makeFinanceService(repo: FinanceRepo, audit: AuditService): Fina
       if (!isOwner && !isRtAdmin && !isRw) {
         throw new AppError(403, 'AKSES', 'Anda tidak berhak membuka berkas ini.');
       }
-      return { filePath: proof.filePath, mime: proof.fileMime };
+      const file = await repo.getProofBytes(proofId);
+      if (!file) throw new AppError(404, 'TIDAK_DITEMUKAN', 'Berkas tidak ditemukan.');
+      return { data: file.fileData, mime: file.fileMime || proof.fileMime };
     },
 
     async generateBills(u, period) {
