@@ -1,6 +1,6 @@
 import {
   Home, Wallet, User, UserCheck, Landmark, BarChart3,
-  Megaphone, CalendarDays, MessageSquareWarning, FileText, Archive, ShieldCheck, type LucideIcon,
+  Megaphone, CalendarDays, MessageSquareWarning, FileText, Archive, ShieldCheck, Coins, type LucideIcon,
 } from 'lucide-react';
 import type { Role } from '../lib/types';
 
@@ -14,12 +14,15 @@ export interface NavItem {
 // Urutan penting: 4 pertama per peran dipakai sebagai bottom-nav mobile (+ Akun).
 export const NAV_ITEMS: NavItem[] = [
   { to: '/beranda', label: 'Beranda', icon: Home, roles: ['WARGA', 'PENGURUS', 'KETUA_RT', 'KETUA_RW'] },
-  { to: '/iuran', label: 'Iuran', icon: Wallet, roles: ['WARGA', 'PENGURUS', 'KETUA_RT'] },
-  { to: '/lapor', label: 'Lapor', icon: MessageSquareWarning, roles: ['WARGA', 'PENGURUS', 'KETUA_RT'] },
-  { to: '/surat', label: 'Surat', icon: FileText, roles: ['WARGA', 'PENGURUS', 'KETUA_RT'] },
+  // Fitur warga-personal: hanya untuk WARGA (Ketua/Pengurus mengelola, bukan bayar/ajukan sendiri).
+  { to: '/iuran', label: 'Iuran', icon: Wallet, roles: ['WARGA'] },
+  { to: '/surat', label: 'Surat', icon: FileText, roles: ['WARGA'] },
+  // Pengelolaan (admin RT): keuangan, warga, aduan.
   { to: '/admin/keuangan', label: 'Keuangan', icon: Landmark, roles: ['PENGURUS', 'KETUA_RT'] },
   { to: '/admin/warga', label: 'Warga', icon: UserCheck, roles: ['KETUA_RT'] },
+  { to: '/lapor', label: 'Aduan', icon: MessageSquareWarning, roles: ['WARGA', 'PENGURUS', 'KETUA_RT'] },
   { to: '/executive/sie', label: 'Dashboard', icon: BarChart3, roles: ['KETUA_RT', 'KETUA_RW'] },
+  { to: '/transparansi', label: 'Transparansi', icon: Coins, roles: ['KETUA_RW'] },
   { to: '/admin/audit-logs', label: 'Log Audit', icon: ShieldCheck, roles: ['KETUA_RT', 'KETUA_RW'] },
   { to: '/pengumuman', label: 'Pengumuman', icon: Megaphone, roles: ['WARGA', 'PENGURUS', 'KETUA_RT', 'KETUA_RW'] },
   { to: '/kegiatan', label: 'Kegiatan', icon: CalendarDays, roles: ['WARGA', 'PENGURUS', 'KETUA_RT', 'KETUA_RW'] },

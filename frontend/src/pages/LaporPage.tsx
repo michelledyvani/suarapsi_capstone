@@ -111,14 +111,14 @@ function CreateForm({ onDone }: { onDone: () => void }) {
 
       <div>
         <span className="label">Kategori</span>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kategori aduan">
+        <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Kategori aduan">
           {CATS.map((c) => {
             const m = CAT_META[c]!; const Icon = m.icon; const active = category === c;
             return (
               <button type="button" key={c} role="radio" aria-checked={active} onClick={() => setCategory(c)}
-                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition ${active ? 'border-orange-500 bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${active ? 'border-orange-500 bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}
                 style={{ minHeight: 'var(--touch-min)' }}>
-                <Icon className="h-4 w-4" aria-hidden /> {m.label}
+                <Icon className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">{m.label}</span>
               </button>
             );
           })}
