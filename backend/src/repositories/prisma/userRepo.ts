@@ -113,5 +113,8 @@ export function createUserRepo(prisma: PrismaClient): UserRepo {
         },
       });
     },
+    async updatePassword(id, passwordHash) {
+      await prisma.user.update({ where: { id }, data: { passwordHash } });
+    },
   };
 }

@@ -70,6 +70,7 @@ async function request<T = unknown>(path: string, opts: Options = {}): Promise<T
 
 export const apiGet = <T>(path: string) => request<T>(path);
 export const apiPost = <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body });
+export const apiPatch = <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body });
 export const apiUpload = <T>(path: string, form: FormData) => request<T>(path, { method: 'POST', body: form, isForm: true });
 
 /**

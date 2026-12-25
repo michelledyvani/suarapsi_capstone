@@ -37,5 +37,11 @@ export function createRefreshTokenRepo(prisma: PrismaClient): RefreshTokenRepo {
         data: { revokedAt: new Date() },
       });
     },
+    async revokeAllForUser(userId) {
+      await prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    },
   };
 }

@@ -11,6 +11,7 @@ export function akunRoutes(services: Services): Router {
   r.use(requireAuth);
   r.get('/', asyncHandler(c.biodata));
   r.post('/koreksi', asyncHandler(c.submitCorrection));
+  r.patch('/password', asyncHandler(c.changePassword)); // ganti kata sandi sendiri
 
   // MFA/TOTP — khusus Ketua RT/RW.
   const ketuaMfa = requireRole('KETUA_RT', 'KETUA_RW');

@@ -5,6 +5,10 @@ import type { Services } from '../services/index.js';
 
 const codeSchema = z.object({ code: z.string().min(6).max(6) });
 const passwordSchema = z.object({ password: z.string().min(1) });
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Kata sandi lama wajib diisi'),
+  newPassword: z.string().min(8, 'Kata sandi baru minimal 8 karakter').max(128, 'Kata sandi terlalu panjang'),
+});
 
 export function makeAccountController(services: Services) {
   const a = services.account;
@@ -44,6 +48,10 @@ export function makeAccountController(services: Services) {
     async mfaDisable(req: Request, res: Response) {
       const { password } = passwordSchema.parse(req.body);
       res.json(await a.mfaDisable(req.user!, password));
+    },
+    async changePassword(req: Request, res: Response) {
+      const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
+      res.json(await a.changePassword(req.user!, currentPassword, newPassword));
     },
   };
 }

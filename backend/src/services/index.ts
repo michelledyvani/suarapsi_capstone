@@ -65,7 +65,7 @@ export function buildServices(repos: Repos): Services {
   const admin = makeUserAdminService(repos.userRepo, audit);
   const finance = makeFinanceService(repos.financeRepo, audit);
   const dashboard = makeDashboardService(repos.dashboardRepo, repos.financeRepo, repos.dashboardExtraRepo);
-  const account = makeAccountService(repos.accountRepo, repos.userRepo, audit);
+  const account = makeAccountService(repos.accountRepo, repos.userRepo, repos.refreshRepo, audit);
   const event = makeEventService(repos.eventRepo, audit);
   const announcement = makeAnnouncementService(repos.announcementRepo, audit);
   const community = makeCommunityService(repos.meetingRepo, repos.complaintRepo, repos.letterRepo, repos.transparencyRepo, repos.userRepo, audit);

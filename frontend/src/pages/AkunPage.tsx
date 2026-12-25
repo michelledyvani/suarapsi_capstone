@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { apiGet, apiPost, logout as apiLogout, ApiError } from '../lib/api';
+import { apiGet, apiPost, apiPatch, logout as apiLogout, ApiError } from '../lib/api';
 import { useAuth } from '../store/auth';
 import { ROLE_LABEL } from '../lib/types';
 import { ShieldCheck } from 'lucide-react';
@@ -55,9 +55,69 @@ export function AkunPage() {
         )}
       </div>
 
+      <ChangePassword />
+
       {(user.role === 'KETUA_RT' || user.role === 'KETUA_RW') && <MfaSection />}
 
       <button className="btn btn-primary w-full sm:w-auto" onClick={handleLogout}>Keluar</button>
+    </div>
+  );
+}
+
+function ChangePassword() {
+  const setUser = useAuth((s) => s.setUser);
+  const navigate = useNavigate();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    if (next.length < 8) { setErr('Kata sandi baru minimal 8 karakter.'); return; }
+    if (next !== confirm) { setErr('Konfirmasi kata sandi tidak cocok.'); return; }
+    setBusy(true);
+    try {
+      await apiPatch('/api/akun/password', { currentPassword: current, newPassword: next });
+      setToast('Kata sandi berhasil diubah. Anda akan keluar untuk masuk kembali…');
+      // Semua sesi dicabut di server → keluar & arahkan ke login.
+      setTimeout(async () => { await apiLogout().catch(() => {}); setUser(null); navigate('/login'); }, 1400);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Gagal mengubah kata sandi.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card space-y-4">
+      {toast && <Toast message={toast} tone="success" onClose={() => setToast(null)} />}
+      <h2 className="text-lg font-bold">Ganti Kata Sandi</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        Demi keamanan, setelah berhasil Anda akan diminta masuk kembali di semua perangkat.
+      </p>
+      <form className="space-y-3" onSubmit={submit}>
+        <div>
+          <label className="label" htmlFor="pw-lama">Kata sandi lama</label>
+          <input id="pw-lama" type="password" className="input" autoComplete="current-password"
+            value={current} onChange={(e) => setCurrent(e.target.value)} required />
+        </div>
+        <div>
+          <label className="label" htmlFor="pw-baru">Kata sandi baru</label>
+          <input id="pw-baru" type="password" className="input" autoComplete="new-password"
+            value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} />
+        </div>
+        <div>
+          <label className="label" htmlFor="pw-konf">Ulangi kata sandi baru</label>
+          <input id="pw-konf" type="password" className="input" autoComplete="new-password"
+            value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} />
+        </div>
+        {err && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-red-800 dark:bg-red-950 dark:text-red-200">{err}</p>}
+        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Ganti Kata Sandi'}</button>
+      </form>
     </div>
   );
 }

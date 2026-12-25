@@ -1,7 +1,7 @@
 import { AppError } from '../middleware/error.js';
-import { verifyPassword } from '../lib/password.js';
+import { verifyPassword, hashPassword } from '../lib/password.js';
 import { generateSecret, otpauthURL, verifyTotp } from '../lib/totp.js';
-import type { AccountRepo, UserRepo } from '../repositories/interfaces.js';
+import type { AccountRepo, UserRepo, RefreshTokenRepo } from '../repositories/interfaces.js';
 import type { AuditService } from './auditService.js';
 import type { AuthUser } from '../types/domain.js';
 
@@ -16,9 +16,10 @@ export interface AccountService {
   mfaSetup(u: AuthUser): Promise<{ secret: string; otpauthUrl: string }>;
   mfaEnable(u: AuthUser, code: string): Promise<{ enabled: boolean }>;
   mfaDisable(u: AuthUser, password: string): Promise<{ enabled: boolean }>;
+  changePassword(u: AuthUser, currentPassword: string, newPassword: string): Promise<{ message: string }>;
 }
 
-export function makeAccountService(accountRepo: AccountRepo, userRepo: UserRepo, audit: AuditService): AccountService {
+export function makeAccountService(accountRepo: AccountRepo, userRepo: UserRepo, refreshRepo: RefreshTokenRepo, audit: AuditService): AccountService {
   async function assertSameRt(u: AuthUser, targetId: string) {
     if (!u.rtId) throw new AppError(403, 'AKSES', 'Akun tidak terhubung ke RT.');
     const target = await userRepo.findById(targetId);
@@ -97,6 +98,22 @@ export function makeAccountService(accountRepo: AccountRepo, userRepo: UserRepo,
       await userRepo.updateMfa(u.id, { enabled: false, secret: null });
       await audit.append({ actorId: u.id, action: 'mfa.disabled', entity: 'User', entityId: u.id, rtId: u.rtId, payload: {} });
       return { enabled: false };
+    },
+    // Ganti kata sandi sendiri: wajib buktikan kata sandi lama, lalu CABUT semua
+    // sesi (refresh token) agar sesi lama/curian tak bisa dipakai lagi; dicatat ke audit.
+    async changePassword(u, currentPassword, newPassword) {
+      const me = await userRepo.findById(u.id);
+      if (!me || !(await verifyPassword(me.passwordHash, currentPassword))) {
+        throw new AppError(401, 'SANDI', 'Kata sandi lama salah.');
+      }
+      if (await verifyPassword(me.passwordHash, newPassword)) {
+        throw new AppError(400, 'SANDI_SAMA', 'Kata sandi baru harus berbeda dari yang lama.');
+      }
+      const newHash = await hashPassword(newPassword);
+      await userRepo.updatePassword(u.id, newHash);
+      await refreshRepo.revokeAllForUser(u.id); // paksa login ulang di semua perangkat
+      await audit.append({ actorId: u.id, action: 'password.changed', entity: 'User', entityId: u.id, rtId: u.rtId, payload: {} });
+      return { message: 'Kata sandi berhasil diubah. Silakan masuk kembali.' };
     },
   };
 }

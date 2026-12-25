@@ -175,6 +175,10 @@ export function createInMemoryRepos() {
       if (data.secret !== undefined) u.mfaSecret = data.secret;
       if (data.enabled !== undefined) u.mfaEnabled = data.enabled;
     },
+    async updatePassword(id, passwordHash) {
+      const u = users.get(id);
+      if (u) u.passwordHash = passwordHash;
+    },
   };
 
   const rtRepo: RtRepo = {
@@ -208,6 +212,9 @@ export function createInMemoryRepos() {
     async revoke(id) {
       const t = tokens.get(id);
       if (t && !t.revokedAt) t.revokedAt = new Date();
+    },
+    async revokeAllForUser(userId) {
+      for (const t of tokens.values()) if (t.userId === userId && !t.revokedAt) t.revokedAt = new Date();
     },
     async revokeFamily(familyId) {
       for (const t of tokens.values()) if (t.familyId === familyId && !t.revokedAt) t.revokedAt = new Date();

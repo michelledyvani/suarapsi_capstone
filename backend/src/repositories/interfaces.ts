@@ -65,6 +65,8 @@ export interface UserRepo {
   listPendingByRt(rtId: string, page: number, pageSize: number): Promise<Paginated<UserRecord>>;
   /** MFA/TOTP: simpan secret dan/atau status aktif. */
   updateMfa(id: string, data: { secret?: string | null; enabled?: boolean }): Promise<void>;
+  /** Ganti hash kata sandi (Argon2id). */
+  updatePassword(id: string, passwordHash: string): Promise<void>;
 }
 
 export interface RtRepo {
@@ -87,6 +89,8 @@ export interface RefreshTokenRepo {
   markReplaced(id: string, replacedById: string): Promise<void>;
   revoke(id: string): Promise<void>;
   revokeFamily(familyId: string): Promise<void>;
+  /** Cabut SEMUA sesi aktif milik user (mis. setelah ganti kata sandi). */
+  revokeAllForUser(userId: string): Promise<void>;
 }
 
 export interface AuditAppendInput {
