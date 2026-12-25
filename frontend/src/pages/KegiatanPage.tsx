@@ -1,46 +1,150 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Toast } from '../components/Toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, QrCode } from 'lucide-react';
+import { CalendarDays, QrCode, ChevronLeft, ChevronRight, List as ListIcon } from 'lucide-react';
 import { apiGet, apiPost, ApiError } from '../lib/api';
 import { useAuth } from '../store/auth';
 
 interface Event { id: string; title: string; description: string; startsAt: string; location: string; quota: number | null }
 interface Detail { rsvpHadir: number; tamu: number; estimasiLogistik: number; hadirTercatat: number }
 
+type View = 'kalender' | 'daftar';
+
 export function KegiatanPage() {
   const qc = useQueryClient();
   const user = useAuth((s) => s.user)!;
   const isAdmin = user.role === 'PENGURUS' || user.role === 'KETUA_RT';
+  const [view, setView] = useState<View>('kalender');
   const [open, setOpen] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const flash = (m: string) => setToast(m);
   const list = useQuery({ queryKey: ['keg', 'list'], queryFn: () => apiGet<{ items: Event[] }>('/api/kegiatan?pageSize=50') });
+  const items = list.data?.items ?? [];
+  const selected = items.find((e) => e.id === open) ?? null;
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold">Kegiatan</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Kegiatan</h1>
+        {/* Segmented toggle — penanda aktif rapi & sejajar */}
+        <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist" aria-label="Tampilan">
+          {([['kalender', 'Kalender', CalendarDays], ['daftar', 'Daftar', ListIcon]] as const).map(([v, label, Icon]) => (
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${view === v ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-900 dark:text-brand-300' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'}`}>
+              <Icon className="h-4 w-4" aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
       {isAdmin && <CreateEvent onDone={() => qc.invalidateQueries({ queryKey: ['keg'] })} />}
 
       {list.isLoading && <p className="text-slate-600 dark:text-slate-400">Memuat…</p>}
-      {list.data?.items.length === 0 && <p className="text-slate-600 dark:text-slate-400">Belum ada kegiatan.</p>}
-      <div className="space-y-3">
-        {list.data?.items.map((e) => (
-          <div key={e.id} className="card space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-bold">{e.title}</h3>
-                <div className="text-sm text-slate-600 dark:text-slate-400">{new Date(e.startsAt).toLocaleString('id-ID')} · {e.location}</div>
-                {e.quota != null && <div className="text-sm text-slate-600 dark:text-slate-400">Kuota: {e.quota}</div>}
+      {!list.isLoading && items.length === 0 && <p className="text-slate-600 dark:text-slate-400">Belum ada kegiatan.</p>}
+
+      {view === 'kalender' && items.length > 0 && (
+        <MonthCalendar events={items} selectedId={open} onPick={(id) => setOpen(open === id ? null : id)} />
+      )}
+
+      {view === 'daftar' && (
+        <div className="space-y-3">
+          {items.map((e) => (
+            <div key={e.id} className="card space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-bold">{e.title}</h3>
+                  <div className="text-sm text-slate-600 dark:text-slate-400">{new Date(e.startsAt).toLocaleString('id-ID')} · {e.location}</div>
+                  {e.quota != null && <div className="text-sm text-slate-600 dark:text-slate-400">Kuota: {e.quota}</div>}
+                </div>
+                <button className="btn btn-ghost px-3" onClick={() => setOpen(open === e.id ? null : e.id)}>
+                  {open === e.id ? 'Tutup' : 'Detail'}
+                </button>
               </div>
-              <button className="btn btn-ghost px-3" onClick={() => setOpen(open === e.id ? null : e.id)}>
-                {open === e.id ? 'Tutup' : 'Detail'}
-              </button>
+              {open === e.id && <EventDetail event={e} isAdmin={isAdmin} flash={flash} />}
             </div>
-            {open === e.id && <EventDetail event={e} isAdmin={isAdmin} flash={flash} />}
+          ))}
+        </div>
+      )}
+
+      {/* Panel detail acara terpilih dari kalender */}
+      {view === 'kalender' && selected && (
+        <div className="card space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="font-bold">{selected.title}</h3>
+              <div className="text-sm text-slate-600 dark:text-slate-400">{new Date(selected.startsAt).toLocaleString('id-ID')} · {selected.location}</div>
+              {selected.quota != null && <div className="text-sm text-slate-600 dark:text-slate-400">Kuota: {selected.quota}</div>}
+            </div>
+            <button className="btn btn-ghost px-3" onClick={() => setOpen(null)}>Tutup</button>
           </div>
-        ))}
+          <EventDetail event={selected} isAdmin={isAdmin} flash={flash} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const DOW = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+function MonthCalendar({ events, onPick, selectedId }: { events: Event[]; onPick: (id: string) => void; selectedId: string | null }) {
+  const now = new Date();
+  const [cursor, setCursor] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const monthName = cursor.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+
+  const { cells, byDay } = useMemo(() => {
+    const first = new Date(year, month, 1);
+    const startOffset = (first.getDay() + 6) % 7; // mulai Senin
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const map = new Map<number, Event[]>();
+    for (const e of events) {
+      const d = new Date(e.startsAt);
+      if (d.getFullYear() === year && d.getMonth() === month) {
+        const k = d.getDate();
+        if (!map.has(k)) map.set(k, []);
+        map.get(k)!.push(e);
+      }
+    }
+    const c: (number | null)[] = [...Array<null>(startOffset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+    while (c.length % 7 !== 0) c.push(null);
+    return { cells: c, byDay: map };
+  }, [events, year, month]);
+
+  const isToday = (day: number) => now.getFullYear() === year && now.getMonth() === month && now.getDate() === day;
+
+  return (
+    <div className="card space-y-3">
+      <div className="flex items-center justify-between">
+        <button className="btn btn-ghost px-2" aria-label="Bulan sebelumnya" onClick={() => setCursor(new Date(year, month - 1, 1))}><ChevronLeft className="h-5 w-5" /></button>
+        <div className="font-bold capitalize">{monthName}</div>
+        <button className="btn btn-ghost px-2" aria-label="Bulan berikutnya" onClick={() => setCursor(new Date(year, month + 1, 1))}><ChevronRight className="h-5 w-5" /></button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+        {DOW.map((d) => <div key={d} className="py-1">{d}</div>)}
+      </div>
+
+      <div className="grid grid-cols-7 gap-1">
+        {cells.map((day, i) => {
+          if (day === null) return <div key={i} className="min-h-16 rounded-lg" />;
+          const evs = byDay.get(day) ?? [];
+          return (
+            <div key={i} className={`min-h-16 rounded-lg border p-1 text-left ${isToday(day) ? 'border-brand-400 bg-brand-50 dark:border-brand-600 dark:bg-brand-900/30' : 'border-slate-200 dark:border-slate-700'}`}>
+              <div className={`mb-0.5 text-xs font-semibold ${isToday(day) ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}>{day}</div>
+              <div className="space-y-0.5">
+                {evs.slice(0, 3).map((e) => (
+                  <button key={e.id} onClick={() => onPick(e.id)} title={e.title}
+                    className={`block w-full truncate rounded px-1 py-0.5 text-left text-[11px] font-medium transition ${selectedId === e.id ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-800 hover:bg-brand-200 dark:bg-brand-900/50 dark:text-brand-200'}`}>
+                    {new Date(e.startsAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} {e.title}
+                  </button>
+                ))}
+                {evs.length > 3 && <div className="px-1 text-[10px] text-slate-500 dark:text-slate-400">+{evs.length - 3} lagi</div>}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

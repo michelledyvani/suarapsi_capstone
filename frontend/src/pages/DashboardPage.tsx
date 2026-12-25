@@ -18,6 +18,7 @@ interface Overview {
 }
 const BSC_ORDER = ['Keuangan', 'Layanan Warga', 'Proses Internal', 'Partisipasi & Transparansi'] as const;
 const TONE: Record<string, string> = { AMAN: 'bg-green-100 text-green-800', WASPADA: 'bg-amber-100 text-amber-800', BAHAYA: 'bg-red-100 text-red-800' };
+const BAR_TONE: Record<string, string> = { AMAN: 'bg-green-500', WASPADA: 'bg-amber-500', BAHAYA: 'bg-red-500' };
 const POCKET_LABEL: Record<string, string> = { OPERASIONAL: 'Operasional', SOSIAL_KEMATIAN: 'Sosial/Kematian', PEMBANGUNAN: 'Pembangunan', DARURAT: 'Darurat', total: 'Total' };
 
 export function DashboardPage() {
@@ -61,15 +62,17 @@ export function DashboardPage() {
       {/* Management by Exception: muncul otomatis saat ada KPI BAHAYA */}
       {overview.data && <ManagementException kpis={overview.data.kpis} />}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
         {([['kpi', 'KPI'], ['bsc', 'Balanced Scorecard'], ['benchmark', 'Benchmarking'], ['whatif', 'What-if'], ['proyeksi', 'Proyeksi Kas'], ['presensi', 'Presensi'], ['aduan', 'Aduan']] as [Tab, string][]).map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-brand-700 text-white' : 'btn-ghost'}`}>{l}</button>
+          <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}
+            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === k ? 'border-brand-700 bg-brand-700 text-white shadow-sm' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>{l}</button>
         ))}
       </div>
 
       {tab === 'kpi' && (
         <div className="space-y-4">
           {overview.isLoading && <p className="text-slate-600 dark:text-slate-400">Memuat…</p>}
+          {overview.data && <Ringkasan data={overview.data} />}
           <div className="grid gap-3 sm:grid-cols-2">
             {overview.data?.kpis.map((k) => (
               <div key={k.key} className="card">
@@ -107,6 +110,73 @@ export function DashboardPage() {
       {tab === 'proyeksi' && <ProyeksiKas rtParam={rtParam} />}
       {tab === 'presensi' && <Presensi rtParam={rtParam} />}
       {tab === 'aduan' && <Aduan rtParam={rtParam} />}
+    </div>
+  );
+}
+
+// Band ringkasan dashboard: tile headline + grafik saldo + kesehatan KPI (tanpa library grafik).
+function Ringkasan({ data }: { data: Overview }) {
+  const byKey: Record<string, Kpi> = Object.fromEntries(data.kpis.map((k) => [k.key, k]));
+  const kas = data.ringkasan.kas;
+  const pockets = Object.entries(kas).filter(([k]) => k !== 'total');
+  const maxKas = Math.max(1, ...pockets.map(([, v]) => v));
+  const health: Record<Label, number> = { AMAN: 0, WASPADA: 0, BAHAYA: 0 };
+  for (const k of data.kpis) health[k.label] = (health[k.label] ?? 0) + 1;
+
+  const tiles: { label: string; value: string; tone?: Label }[] = [
+    { label: 'Total Saldo Kas', value: formatRupiah(kas.total ?? pockets.reduce((a, [, v]) => a + v, 0)) },
+    { label: byKey.tingkat_penagihan?.title ?? 'Tingkat Penagihan', value: byKey.tingkat_penagihan?.display ?? '—', tone: byKey.tingkat_penagihan?.label },
+    { label: byKey.rasio_tunggakan?.title ?? 'Rasio Tunggakan', value: byKey.rasio_tunggakan?.display ?? '—', tone: byKey.rasio_tunggakan?.label },
+    { label: byKey.antrean_verifikasi?.title ?? 'Antrean Verifikasi', value: byKey.antrean_verifikasi?.display ?? '—', tone: byKey.antrean_verifikasi?.label },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map((t) => (
+          <div key={t.label} className="card">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.label}</div>
+            <div className="mt-1 text-2xl font-bold tabular-nums">{t.value}</div>
+            {t.tone && <span className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[t.tone]}`}>{t.tone}</span>}
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="card">
+          <h3 className="mb-3 font-semibold">Saldo per Kantong Kas</h3>
+          <div className="space-y-2">
+            {pockets.map(([k, v]) => (
+              <div key={k}>
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-600 dark:text-slate-400">{POCKET_LABEL[k] ?? k}</span>
+                  <span className="font-semibold tabular-nums">{formatRupiah(v)}</span>
+                </div>
+                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.max(2, (v / maxKas) * 100)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card">
+          <h3 className="mb-3 font-semibold">Kesehatan KPI</h3>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {(['AMAN', 'WASPADA', 'BAHAYA'] as Label[]).map((lab) => (
+              <div key={lab} className={`rounded-xl px-2 py-4 ${TONE[lab]}`}>
+                <div className="text-3xl font-bold tabular-nums">{health[lab]}</div>
+                <div className="text-xs font-semibold">{lab}</div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            {(['AMAN', 'WASPADA', 'BAHAYA'] as Label[]).map((lab) =>
+              health[lab] > 0 ? <div key={lab} className={BAR_TONE[lab]} style={{ width: `${(health[lab] / data.kpis.length) * 100}%` }} /> : null,
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
